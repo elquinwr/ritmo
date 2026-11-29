@@ -1,7 +1,7 @@
 // Cambia VERSION en cada despliegue si quieres forzar limpieza de caché.
-const VERSION = 'v2';
+const VERSION = 'v3';
 const CACHE = 'ritmo-diario-' + VERSION;
-const CORE = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png'];
+const CORE = ['./', './index.html', './app.js', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png'];
 
 self.addEventListener('install', (e) => {
   self.skipWaiting();
