@@ -13,7 +13,7 @@ function rng(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t
 /* ============ Estado persistente ============ */
 const SK='ritmo-diario:v2';
 const DEF={snd:'drum',lat:0,mem:false,slow:false,any:false,midiSnd:false,map:null,mode:'learn',run:'daily',
-  bpm:100,key:0,minor:false,scaleB:'dia',scaleL:'pen',quant:true,met:true,tilt:false,orbaPlays:true,pre:{0:null,1:null,2:null,3:null}};
+  bpm:100,key:0,minor:false,scaleB:'dia',scaleL:'pen',quant:true,met:true,tilt:false,orbaPlays:true,touchVel:true,pre:{0:null,1:null,2:null,3:null}};
 let S={level:1,unlocked:1,prog:{},solved:{},done:{},daily:{},prac:{},set:{...DEF}};
 try{const s=localStorage.getItem(SK);if(s){const o=JSON.parse(s);S=Object.assign(S,o);S.set=Object.assign({...DEF},o.set||{})}
  else{const v1=localStorage.getItem('ritmo-diario:v1');if(v1){const o=JSON.parse(v1);if(o&&o.done)S.done=o.done}}}catch(e){}
@@ -198,9 +198,11 @@ function bindInput(){
     if(r>R_PAD+4){if(r<=520)bump();return}
     if(r<R_HUB)return;
     const k=Math.floor(ang/45)+1;const p={type:'pad',k,ang0:ang,last:ang,acc:0,r,r0:r,t:performance.now()};ptrs.set(e.pointerId,p);svg.setPointerCapture(e.pointerId);
-    padDown(k,p,performance.now(),velFrom(e))});
+    p.s0=csize(e);p.pr0=e.pressure;p.press=0;padDown(k,p,performance.now(),velFrom(e))});
   svg.addEventListener('pointermove',e=>{const p=ptrs.get(e.pointerId);if(!p||p.type!=='pad')return;const{r,ang}=polar(e);
-    let d=ang-p.last;if(d>180)d-=360;if(d<-180)d+=360;p.last=ang;p.acc+=d;p.r=r;padMove(p,d)});
+    if(r>=R_HUB&&r<=R_PAD+4){const k=Math.floor(ang/45)+1;
+      if(k!==p.k&&!(mode==='play'&&(PL.aHeld||PL.fn))){padUp(p.k,p);Object.assign(p,{k,ang0:ang,last:ang,acc:0,r,r0:r,t:performance.now(),h:null,ev:null});padDown(k,p,performance.now(),.8);return}}
+    p.press=pressFrom(e,p);learnSize(csize(e));let d=ang-p.last;if(d>180)d-=360;if(d<-180)d+=360;p.last=ang;p.acc+=d;p.r=r;padMove(p,d)});
   const up=e=>{const p=ptrs.get(e.pointerId);if(!p)return;ptrs.delete(e.pointerId);if(p.type==='a')aUp();else padUp(p.k,p)};
   svg.addEventListener('pointerup',up);svg.addEventListener('pointercancel',up);
   const keyPtr={};
@@ -210,14 +212,23 @@ function bindInput(){
   document.addEventListener('keyup',e=>{if(e.key==='a'||e.key==='A'){aUp();return}const k=+e.key;if(keyPtr[k]){padUp(k,keyPtr[k]);delete keyPtr[k]}});
   document.addEventListener('contextmenu',e=>e.preventDefault());
 }
-function velFrom(e){return e.pressure>0&&e.pressure!==.5&&e.pressure<1?clamp(e.pressure*1.2,.3,1):.85}
+// Pads "capacitivos": velocidad por la huella del dedo al tocar y Press (aftertouch) si aprietas más
+const TR_={min:1e9,max:0,n:0};try{Object.assign(TR_,JSON.parse(localStorage.getItem('ritmo-touch')||'{}'))}catch(e){}
+function csize(e){const w=Math.max(e.width||0,e.height||0);return w>1.5?w:0}
+function learnSize(sz){if(!sz)return;TR_.min=Math.min(TR_.min,sz);TR_.max=Math.max(TR_.max,sz);if(++TR_.n%10===0)try{localStorage.setItem('ritmo-touch',JSON.stringify(TR_))}catch(e){}}
+function velFrom(e){if(!S.set.touchVel)return .85;const sz=csize(e);
+  if(sz){learnSize(sz);const span=TR_.max-TR_.min;if(TR_.n>=6&&span>=4)return clamp(.3+.7*(sz-TR_.min)/span,.3,1)}
+  return e.pressure>0&&e.pressure!==.5&&e.pressure<1?clamp(e.pressure*1.2,.3,1):.85}
+function pressFrom(e,p){if(!S.set.touchVel)return 0;const sz=csize(e);
+  if(sz&&p.s0){const span=Math.max(6,TR_.max-TR_.min);return clamp((sz-p.s0)/(span*.6),0,1)}
+  if(e.pressure>0&&e.pressure!==.5&&p.pr0!=null)return clamp((e.pressure-p.pr0)*2.5,0,1);return 0}
 function radiate(r){return clamp((r-R_HUB)/(R_PAD-R_HUB),0,1)}
 
 let mode=S.set.mode;
 function aDown(){aBtn.setAttribute('transform','scale(.965)');if(mode==='learn'){L_toggle();return}play_aDown()}
 function aUp(){aBtn.removeAttribute('transform');if(mode==='play')play_aUp()}
 function padDown(k,p,t,vel){heldPads[k]=(heldPads[k]||0)+1;padGlow(k,1);
-  if(mode==='learn'){learnPress(k,t,'touch');return}
+  if(mode==='learn'){learnPress(k,t,'touch',vel);return}
   play_padDown(k,p,vel)}
 function padMove(p,d){if(mode==='play')play_padMove(p,d)}
 function padUp(k,p){heldPads[k]=Math.max(0,(heldPads[k]||1)-1);if(!heldPads[k])padGlow(k,0);if(mode==='play')play_padUp(k,p)}
@@ -299,7 +310,7 @@ function play_padMove(p,d){
   if(PL.fn&&PL.fn.p===p){fnMove(d);return}
   if(Math.abs(p.acc)>10)emit('vib');if(p.r-p.r0>110)emit('rad');
   if(!p.h||p.h.part===0)return;
-  const br=radiate(p.r);p.h.vs.forEach(v=>v.bright(br));
+  const br=Math.max(radiate(p.r),p.press||0);p.h.vs.forEach(v=>v&&v.bright(br));if(p.press>.5)emit('press');
   if(p.h.part===1||p.h.part===3){const c=clamp((p.last-p.ang0+(p.acc-(p.last-p.ang0)))*10,-200,200);p.h.vs.forEach(v=>v.bend(c))}}
 function play_padUp(k,p){
   if(PL.fn&&PL.fn.p===p){endFn(false);return}
@@ -422,8 +433,8 @@ function runRound(){emit('round');
   atL(T,R-tol,()=>{rec={start:T.p+R,taps:[]};msg('¡Tú!')});
   atL(T,R+W*beat,()=>cells.forEach(c=>c.classList.remove('n')));
   atL(T,R+callMs-Math.min(beat*.5,tol),()=>{const taps=rec?rec.taps:[];rec=null;lockL(false);judge(win,W,step,tol,taps)})}
-function learnPress(k,t,src){
-  emit('pad',{k});if(src==='touch'||S.set.midiSnd){if(AE.ctx)drumHit(k,AE.ctx.currentTime,.85)}
+function learnPress(k,t,src,vel){
+  emit('pad',{k});if(src==='touch'||S.set.midiSnd){if(AE.ctx)drumHit(k,AE.ctx.currentTime,vel||.85)}
   flashLed(k,'g',120);if(src!=='touch'){padGlow(k,1);setTimeout(()=>{if(!heldPads[k])padGlow(k,0)},120)}
   if(learnMap){learnMap=null;$('#midiInfo').textContent='Aprendizaje cancelado';return}
   if(cal){cal.taps.push(t);return}
@@ -517,7 +528,7 @@ function setMode(m){if(m===mode&&cur)return applyMode();
   if(busy)stopL();clearT();if(m!=='play'){PL.rec=false;PL.playing=false;stopT()}
   mode=m;S.set.mode=m;save();applyMode()}
 function applyMode(){$('#modeBtn').textContent=mode==='learn'?'Aprender':'Tocar';
-  const learn=mode==='learn';['#rounds','#strip','#listenBtn'].forEach(s=>$(s).hidden=!learn);
+  const learn=mode==='learn';['#rounds','#strip','#listenBtn'].forEach(s=>$(s).style.visibility=learn?'':'hidden');
   $('#setLearn').hidden=!learn;$('#setPlay').hidden=learn;
   document.querySelectorAll('#segMode button').forEach(b=>b.classList.toggle('on',b.dataset.v===mode));
   if(learn){buildCur();learnRefresh()}else{msg('');sub('A cambia de parte · A + 6 graba · ≡ Manual');hud()}
@@ -533,7 +544,7 @@ function openSheet(){sheetOpen=true;renderLevels();syncSet();$('#sheet').classLi
 function closeSheet(){sheetOpen=false;$('#sheet').classList.remove('on');$('#scrim').classList.remove('on')}
 function syncSet(){const s=S.set;$('#oMem').checked=s.mem;$('#oSlow').checked=s.slow;$('#oAny').checked=s.any;$('#oMidiSnd').checked=s.midiSnd;$('#oOrbaPlays').checked=s.orbaPlays;
   $('#oBpm').value=s.bpm;$('#oKey').value=s.key;$('#oMinor').value=s.minor?1:0;$('#oScaleB').value=s.scaleB;$('#oScaleL').value=s.scaleL;
-  $('#oQuant').checked=s.quant;$('#oMet').checked=s.met;$('#oTilt').checked=s.tilt;$('#calInfo').textContent='Latencia: '+s.lat+' ms'}
+  $('#oTouch').checked=s.touchVel;$('#oQuant').checked=s.quant;$('#oMet').checked=s.met;$('#oTilt').checked=s.tilt;$('#calInfo').textContent='Latencia: '+s.lat+' ms'}
 function bindUI(){
   $('#menuBtn').onclick=openSheet;$('#scrim').onclick=closeSheet;
   $('#modeBtn').onclick=()=>setMode(mode==='learn'?'play':'learn');
@@ -544,7 +555,7 @@ function bindUI(){
   document.querySelectorAll('#segRun button').forEach(b=>b.onclick=()=>{if(busy)return;S.set.run=b.dataset.v;save();buildCur();learnRefresh();renderLevels()});
   const sw=(id,k,f)=>{$(id).onchange=e=>{S.set[k]=e.target.checked;save();f&&f()}};
   sw('#oMem','mem',()=>mode==='learn'&&renderStrip(false));sw('#oSlow','slow',hud);sw('#oAny','any');sw('#oMidiSnd','midiSnd');sw('#oOrbaPlays','orbaPlays');
-  sw('#oQuant','quant');sw('#oMet','met');sw('#oTilt','tilt',()=>{tilt0=null;BRIGHT_TILT=0});
+  sw('#oTouch','touchVel');  sw('#oQuant','quant');sw('#oMet','met');sw('#oTilt','tilt',()=>{tilt0=null;BRIGHT_TILT=0});
   $('#oBpm').onchange=e=>setBpm(+e.target.value||100);
   const ks=$('#oKey');['Do','Do♯','Re','Mi♭','Mi','Fa','Fa♯','Sol','La♭','La','Si♭','Si'].forEach((n,i)=>{const o=document.createElement('option');o.value=i;o.textContent=n;ks.appendChild(o)});
   ks.onchange=e=>{S.set.key=+e.target.value;save()};$('#oMinor').onchange=e=>{S.set.minor=e.target.value==='1';save()};
@@ -631,7 +642,9 @@ async function importItems(items){const info=$('#sndInfo');info.textContent='Ley
   let i=0;for(const f of need){i++;if(i%10===0)info.textContent='Guardando muestras '+i+'/'+need.size+'…';await dbPut(f,await wavs.get(f).get())}
   const wait=await refreshMap(),now=Object.keys(PRE.map).length;fillPreSelects();
   info.textContent=`${now} sonidos listos`+(now>before?` (+${now-before})`:'')+(wait?` · ${wait} presets esperan sus muestras`:'');
-  if(!S.set.pre[0]&&PRE.map['0|Orba 2 Drum'])await choosePre(0,'0|Orba 2 Drum')}
+  const DEFP=[['0|Orba 2 Drum'],['1|Rubber Band Bass','1|Orba 2 Bass'],['2|Vocal Chords'],['3|Glass Clink']],act=[];
+  for(let p=0;p<4;p++){if(S.set.pre[p])continue;const id=DEFP[p].find(x=>PRE.map[x])||Object.keys(PRE.map).find(x=>PRE.map[x].part===p);if(id){await choosePre(p,id);act.push(PRE.map[id].name)}}
+  info.textContent=`${now} sonidos importados`+(act.length?' · activados: '+act.join(', '):'')+(wait?` · ${wait} presets esperan sus muestras`:'')}
 function fillPreSelects(){for(let p=0;p<4;p++){const sel=$('#pre'+p);if(!sel)continue;sel.innerHTML='';
   const o=document.createElement('option');o.value='';o.textContent='Sintetizado (app)';sel.appendChild(o);
   Object.values(PRE.map).filter(P=>P.part===p).sort((a,b)=>a.name.localeCompare(b.name)).forEach(P=>{const q=document.createElement('option');q.value=P.id;q.textContent=P.name;sel.appendChild(q)});
