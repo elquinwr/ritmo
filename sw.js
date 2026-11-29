@@ -1,5 +1,5 @@
 // Cambia VERSION en cada despliegue si quieres forzar limpieza de caché.
-const VERSION = 'v1';
+const VERSION = 'v2';
 const CACHE = 'ritmo-diario-' + VERSION;
 const CORE = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png'];
 
