@@ -91,6 +91,18 @@ select,input[type=number]{font:16px Inter,sans-serif;background:var(--bg);color:
 .man td{padding:6px 4px;border-top:1px solid var(--line);vertical-align:top}
 .man td:first-child{white-space:nowrap;color:var(--fg);font-weight:500;padding-right:10px}
 kbd{font:600 12px Inter,sans-serif;border:1px solid var(--line);border-radius:5px;padding:1px 5px}
+/* tutorial */
+#tut{position:fixed;left:50%;bottom:calc(var(--safeB) + 12px);transform:translateX(-50%);width:min(calc(100% - 20px),540px);background:var(--soft);
+  border:1px solid var(--line);border-radius:18px;padding:14px 16px 12px;box-shadow:0 12px 40px rgba(0,0,0,.45);z-index:5}
+#tut .tn{font-size:12px;color:var(--mut);display:flex;justify-content:space-between;align-items:center}
+#tut .tt{font-size:17px;font-weight:600;margin:6px 0 4px}
+#tut .tx{font-size:14px;color:color-mix(in srgb,var(--fg) 85%,var(--mut));min-height:40px}
+#tut .tw{font-size:13px;color:var(--acc);margin-top:6px;min-height:18px}
+#tut .tb{display:flex;justify-content:space-between;align-items:center;margin-top:8px}
+#tut .bar{height:3px;border-radius:2px;background:var(--line);overflow:hidden;margin-top:8px}#tut .bar i{display:block;height:100%;background:var(--acc);transition:width .3s}
+.hl{fill:none;stroke:#fff;stroke-width:10;opacity:.9;animation:hlp 1.1s ease-in-out infinite;pointer-events:none}
+@keyframes hlp{50%{opacity:.25}}
+#orba svg text{-webkit-user-select:none;user-select:none}
 @media (prefers-reduced-motion:reduce){#sheet,#scrim{transition:none}}
 </style>
 </head>
@@ -111,14 +123,36 @@ kbd{font:600 12px Inter,sans-serif;border:1px solid var(--line);border-radius:5p
   </div>
 </div>
 
+<div id="tut" hidden>
+  <div class="tn"><span id="tutN"></span><button class="link" id="tutSkip">Salir del tutorial</button></div>
+  <div class="tt" id="tutT"></div><div class="tx" id="tutX"></div><div class="tw" id="tutW"></div>
+  <div class="tb"><button class="link" id="tutBack">Atrás</button><button class="btn" id="tutNext">Siguiente</button></div>
+  <div class="bar"><i id="tutBar"></i></div>
+</div>
 <div id="scrim"></div>
 <div id="sheet" role="dialog" aria-label="Menú">
   <div class="grab"></div>
   <div class="tabs"><button id="tabSet" class="on">Ajustes</button><button id="tabMan">Manual</button></div>
   <div id="paneSet">
     <div class="sec">
+      <h3>Aprende a usarlo</h3>
+      <div class="rowx">Tutorial en pantalla, paso a paso<span><button class="btn" id="bTutPlay">Tocar</button> <button class="btn" id="bTutLearn">Aprender</button></span></div>
+    </div>
+    <div class="sec">
       <h3>Modo</h3>
       <div class="seg" id="segMode"><button data-v="learn">Aprender ritmos</button><button data-v="play">Tocar</button></div>
+    </div>
+    <div class="sec">
+      <h3>Sonidos</h3>
+      <div class="rowx">Drum <select id="pre0"></select></div>
+      <div class="rowx">Bass <select id="pre1"></select></div>
+      <div class="rowx">Chord <select id="pre2"></select></div>
+      <div class="rowx">Lead <select id="pre3"></select></div>
+      <div class="rowx"><span id="sndInfo"></span><span><button class="btn" id="bImpDir">Carpeta</button> <button class="btn" id="bImpZip">Zip</button></span></div>
+      <p class="note">Importa tu carpeta «Artiphon Presets» o los zips de Presets y SamplePools. Los sonidos se guardan solo en este dispositivo, nunca en la web.</p>
+      <div style="margin-top:8px"><button class="btn" id="bImpDel">Borrar sonidos importados</button></div>
+      <input type="file" id="fDir" webkitdirectory multiple hidden>
+      <input type="file" id="fZip" multiple accept=".zip,.wav,.artipreset" hidden>
     </div>
     <div id="setLearn">
       <div class="sec">
@@ -164,6 +198,7 @@ kbd{font:600 12px Inter,sans-serif;border:1px solid var(--line);border-radius:5p
   </div>
   <div id="paneMan" class="man" hidden>
     <h2>Manual de Ritmo diario</h2>
+    <p class="note">¿Prefieres aprender tocando? En Ajustes → «Aprende a usarlo» tienes un tutorial interactivo sobre el propio Orba.</p>
     <p>Un Orba en tu móvil con dos modos: <b>Aprender ritmos</b>, con un reto diario tipo Simon y niveles, y <b>Tocar</b>, que se comporta como el Orba de fábrica: cuatro partes, botón A y looper. Cambia de modo con el botón de arriba a la izquierda. Todo lo demás está en el menú (≡).</p>
 
     <h4>1 · El instrumento</h4>
@@ -240,7 +275,16 @@ kbd{font:600 12px Inter,sans-serif;border:1px solid var(--line);border-radius:5p
       <li><b>Calibrar</b> mide el retraso del Bluetooth o de la pantalla y lo descuenta al corregir.</li>
     </ul>
 
-    <h4>8 · Instalar</h4>
+    <h4>8 · Sonidos originales del Orba</h4>
+    <ul>
+      <li>De serie, la app usa sonidos sintetizados parecidos a los del Orba.</li>
+      <li>Si tienes la librería de Artiphon Connect (la carpeta <i>Artiphon Presets</i>), ve a ≡ → Sonidos → <b>Carpeta</b> o <b>Zip</b> e impórtala. Puedes importar el zip de <i>Presets</i> y el de <i>SamplePools</i> a la vez.</li>
+      <li>La app lee cada preset y lo asigna a su parte: «Orba 2 Drum», «Orba 2 Bass», etc. Luego eliges un preset por parte en los desplegables.</li>
+      <li>Solo se reproduce la parte con muestras de cada preset. Los presets que son 100 % sintetizador del Orba no aparecen.</li>
+      <li>Todo se guarda únicamente en tu dispositivo. La web publicada no contiene ningún sonido de Artiphon.</li>
+    </ul>
+
+    <h4>9 · Instalar</h4>
     <p>En Chrome, menú ⋮ → «Instalar aplicación». Funciona sin conexión y guarda tu progreso en el dispositivo.</p>
     <p class="note">Esta app no está afiliada a Artiphon. «Orba» es una marca de sus respectivos dueños.</p>
   </div>
