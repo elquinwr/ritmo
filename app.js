@@ -620,27 +620,25 @@ async function zipItems(file){const buf=new Uint8Array(await file.arrayBuffer())
       if(meth===0)return d.slice().buffer;
       return new Response(new Blob([d]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer()}})}
   return out}
+async function refreshMap(){const have=new Set(await dbKeys()),all=await dbPresets();PRE.map={};let wait=0;
+  for(const P of all){if(P.files.every(f=>have.has(f)))PRE.map[P.id]=P;else wait++}return wait}
 async function importItems(items){const info=$('#sndInfo');info.textContent='Leyendo…';
   const pres=[],wavs=new Map();
   for(const it of items){const n=it.name.toLowerCase();if(n.endsWith('.artipreset'))pres.push(it);else if(n.endsWith('.wav'))wavs.set(n,it)}
-  const have=new Set(await dbKeys());let parsed=0,ok=0;const need=new Set(),good=[];
-  for(const it of pres){try{const P=parsePreset(new TextDecoder().decode(await it.get()));if(!P)continue;parsed++;
-    if(P.files.every(f=>wavs.has(f)||have.has(f))){good.push(P);P.files.forEach(f=>{if(!have.has(f))need.add(f)})}}catch(e){}}
-  let i=0;for(const f of need){i++;if(i%10===0)info.textContent='Guardando sonidos '+i+'/'+need.size+'…';await dbPut(f,await wavs.get(f).get());have.add(f)}
-  for(const P of good){await dbPutPreset(P);PRE.map[P.id]=P;ok++}
-  // presets ya guardados que ahora se completan
-  for(const P of await dbPresets())PRE.map[P.id]=P;
-  fillPreSelects();
-  info.textContent=ok?`${ok} sonidos listos (${need.size} muestras nuevas)`:(pres.length?`Ningún preset completo: faltan las muestras (${parsed} presets leídos)`:wavs.size?`${wavs.size} muestras guardadas; importa ahora los presets`:'No he encontrado presets ni muestras');
-  if(!ok&&wavs.size&&!pres.length){for(const [f,it] of wavs)if(!have.has(f)){await dbPut(f,await it.get());have.add(f)}}
-  if(!S.set.pre[0]&&PRE.map['0|Orba 2 Drum']){await choosePre(0,'0|Orba 2 Drum')}}
+  const have=new Set(await dbKeys()),need=new Set(),before=Object.keys(PRE.map).length;
+  for(const it of pres){try{const P=parsePreset(new TextDecoder().decode(await it.get()));if(!P)continue;await dbPutPreset(P);P.files.forEach(f=>{if(wavs.has(f)&&!have.has(f))need.add(f)})}catch(e){}}
+  if(!pres.length)for(const f of wavs.keys())if(!have.has(f))need.add(f);
+  let i=0;for(const f of need){i++;if(i%10===0)info.textContent='Guardando muestras '+i+'/'+need.size+'…';await dbPut(f,await wavs.get(f).get())}
+  const wait=await refreshMap(),now=Object.keys(PRE.map).length;fillPreSelects();
+  info.textContent=`${now} sonidos listos`+(now>before?` (+${now-before})`:'')+(wait?` · ${wait} presets esperan sus muestras`:'');
+  if(!S.set.pre[0]&&PRE.map['0|Orba 2 Drum'])await choosePre(0,'0|Orba 2 Drum')}
 function fillPreSelects(){for(let p=0;p<4;p++){const sel=$('#pre'+p);if(!sel)continue;sel.innerHTML='';
   const o=document.createElement('option');o.value='';o.textContent='Sintetizado (app)';sel.appendChild(o);
   Object.values(PRE.map).filter(P=>P.part===p).sort((a,b)=>a.name.localeCompare(b.name)).forEach(P=>{const q=document.createElement('option');q.value=P.id;q.textContent=P.name;sel.appendChild(q)});
   sel.value=S.set.pre[p]||''}
   const n=Object.keys(PRE.map).length;if($('#sndInfo').textContent==='')$('#sndInfo').textContent=n?n+' sonidos importados':'Solo sonidos sintetizados'}
 async function choosePre(p,id){S.set.pre[p]=id||null;save();if(id){$('#sndInfo').textContent='Cargando '+PRE.map[id].name+'…';await loadPre(id);$('#sndInfo').textContent=PRE.map[id].name+' listo'}fillPreSelects();hud()}
-async function initSounds(){try{for(const P of await dbPresets())PRE.map[P.id]=P;fillPreSelects();
+async function initSounds(){try{await refreshMap();fillPreSelects();
   for(let p=0;p<4;p++){const id=S.set.pre[p];if(id&&PRE.map[id])loadPre(id);else S.set.pre[p]=null}}catch(e){$('#sndInfo').textContent='Este navegador no permite guardar sonidos'}}
 function bindSounds(){
   for(let p=0;p<4;p++)$('#pre'+p).onchange=e=>choosePre(p,e.target.value);
