@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0c0f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Ritmo diario</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600&display=swap">
+<style>
+:root{--bg:#eceef2;--fg:#15161a;--mut:#5d6370;--cell:#dfe2e8;--dev:#16171b;--pad:#1d1e23;--padon:#2b2d36;--led:#1d3a78;--ledon:#4d93ff;--ok:#1f9d63;--bad:#d8453b;--lab:#f2f3f5;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0b0c0f;--fg:#eef0f4;--mut:#8b91a0;--cell:#17181d;--ok:#3ccf8e;--bad:#ff6b61}}
+:root[data-theme="dark"]{--bg:#0b0c0f;--fg:#eef0f4;--mut:#8b91a0;--cell:#17181d;--ok:#3ccf8e;--bad:#ff6b61}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%}
+body{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;background:var(--bg);color:var(--fg);font-family:'Outfit',system-ui,sans-serif;display:flex;justify-content:center}
+main{width:100%;max-width:520px;padding:18px 16px 28px;display:flex;flex-direction:column;align-items:center;gap:14px}
+header{width:100%;display:flex;justify-content:space-between;align-items:baseline}
+h1{font-size:22px;font-weight:600;margin:0;letter-spacing:.01em}
+.sub{color:var(--mut);font-size:14px;font-weight:300}
+.streak{font-size:14px;color:var(--mut)}
+.streak b{color:var(--fg);font-weight:600}
+#dev{width:min(86vw,400px,52vh);aspect-ratio:1;touch-action:none;user-select:none;-webkit-user-select:none}
+#dev svg{width:100%;height:100%;display:block;touch-action:none}
+.pad{fill:var(--pad);stroke:var(--dev);stroke-width:5;cursor:pointer;transition:fill .08s}
+.pad.on{fill:var(--padon)}
+.led{fill:var(--led);transition:fill .08s}
+.led.on{fill:var(--ledon);filter:drop-shadow(0 0 5px var(--ledon))}
+.num{fill:var(--lab);font-size:26px;font-weight:300;text-anchor:middle;dominant-baseline:central;pointer-events:none;font-family:'Outfit',sans-serif}
+.hub{fill:#0e0f12;stroke:#2a2c33;stroke-width:2;cursor:pointer}
+.hub:active{fill:#1a1c21}
+.ico{fill:none;stroke:var(--lab);stroke-width:3;stroke-linejoin:round;pointer-events:none}
+#steps{display:grid;grid-template-columns:repeat(8,1fr);gap:6px;width:100%}
+.st{height:46px;border-radius:10px;background:var(--cell);display:flex;align-items:center;justify-content:center;font-size:18px;font-weight:400;color:var(--mut);border:2px solid transparent}
+.st.hit{color:var(--fg)}
+.st.beat{border-bottom-color:var(--led)}
+.st.now{border-color:var(--ledon)}
+.st.ok{border-color:var(--ok);color:var(--ok)}
+.st.bad{border-color:var(--bad);color:var(--bad)}
+#msg{min-height:48px;text-align:center;font-size:17px;font-weight:400;line-height:1.35;max-width:36ch}
+.row{display:flex;gap:10px;width:100%}
+button{flex:1;font:inherit;font-weight:600;font-size:16px;padding:14px;border-radius:999px;border:2px solid var(--dev);background:var(--dev);color:#f2f3f5;cursor:pointer}
+button.sec{background:transparent;color:var(--fg);border-color:var(--mut)}
+button:disabled{opacity:.45;cursor:default}
+button:focus-visible,.pad:focus-visible{outline:3px solid var(--ledon);outline-offset:2px}
+label{font-size:14px;color:var(--mut);display:flex;gap:8px;align-items:center}
+</style>
+</head>
+<body>
+<main>
+<header><div><h1>Ritmo diario</h1><div class="sub" id="info"></div></div><div class="streak" id="streak"></div></header>
+<div id="dev"></div>
+<div id="steps" aria-label="Compás de 8 pasos"></div>
+<div id="msg" role="status" aria-live="polite"></div>
+<div class="row"><button class="sec" id="bL">Escuchar</button><button id="bT">Probar</button></div>
+<label><input type="checkbox" id="hide"> Ocultar la guía (modo memoria)</label>
+</main>
+<script>
+(function(){
+var $=function(s){return document.querySelector(s)};
+
+// Reto del día
+var d=new Date(),key=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+function seedOf(s){var h=2166136261;for(var i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return h>>>0}
+function rng(a){return function(){a|=0;a=a+0x6D2B79F5|0;var t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+var r=rng(seedOf(key));
+var n=3+Math.floor(r()*4), bpm=70+Math.floor(r()*31);
+var pos=[0],pool=[1,2,3,4,5,6,7];
+while(pos.length<n){pos.push(pool.splice(Math.floor(r()*pool.length),1)[0])}
+pos.sort(function(a,b){return a-b});
+var hits=pos.map(function(s){return{step:s,pad:1+Math.floor(r()*8)}});
+var beat=60000/bpm, dur=beat/2;
+$('#info').textContent=d.toLocaleDateString('es-ES',{weekday:'long',day:'numeric',month:'long'})+' · '+n+' golpes · '+bpm+' bpm';
+
+// Estado guardado
+var store={done:{},tries:{}};
+try{var s=localStorage.getItem('ritmo-diario:v1');if(s)store=JSON.parse(s)}catch(e){}
+function save(){try{localStorage.setItem('ritmo-diario:v1',JSON.stringify(store))}catch(e){}}
+function streak(){var c=0,x=new Date();function k(o){return o.getFullYear()+'-'+String(o.getMonth()+1).padStart(2,'0')+'-'+String(o.getDate()).padStart(2,'0')}
+if(!store.done[k(x)])x.setDate(x.getDate()-1);
+while(store.done[k(x)]){c++;x.setDate(x.getDate()-1)}return c}
+function showStreak(){var c=streak();$('#streak').innerHTML='Racha <b>'+c+'</b> '+(c===1?'día':'días')+(store.done[key]?' · hoy ✓':'')}
+showStreak();
+
+// Audio
+var ctx=null,F=[261.63,293.66,329.63,392,440,523.25,587.33,659.25];
+function ac(){if(!ctx){var C=window.AudioContext||window.webkitAudioContext;ctx=new C()}if(ctx.state==='suspended')ctx.resume();return ctx}
+function tone(k){var c=ac(),t=c.currentTime,o=c.createOscillator(),g=c.createGain();o.type='triangle';o.frequency.value=F[k-1];
+g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.35,t+.01);g.gain.exponentialRampToValueAtTime(.001,t+.45);
+o.connect(g);g.connect(c.destination);o.start(t);o.stop(t+.5);
+}
+function click(strong){var c=ac(),t=c.currentTime,o=c.createOscillator(),g=c.createGain();o.type='square';o.frequency.value=strong?1500:1000;
+g.gain.setValueAtTime(.08,t);g.gain.exponentialRampToValueAtTime(.001,t+.05);o.connect(g);g.connect(c.destination);o.start(t);o.stop(t+.06)}
+
+// Dispositivo SVG
+var NS='http://www.w3.org/2000/svg',cx=200,cy=200,R1=186,R0=64;
+function P(rad,deg){var a=deg*Math.PI/180;return[cx+rad*Math.cos(a),cy+rad*Math.sin(a)]}
+function wedge(k){var a=-90+45*k,h=21.5,p1=P(R1,a-h),p2=P(R1,a+h),p3=P(R0,a+h),p4=P(R0,a-h);
+return'M'+p1+'A'+R1+' '+R1+' 0 0 1 '+p2+'L'+p3+'A'+R0+' '+R0+' 0 0 0 '+p4+'Z'}
+var svg=document.createElementNS(NS,'svg');svg.setAttribute('viewBox','0 0 400 400');
+var bg=document.createElementNS(NS,'circle');bg.setAttribute('cx',200);bg.setAttribute('cy',200);bg.setAttribute('r',197);bg.setAttribute('fill','#16171b');svg.appendChild(bg);
+var padEl={},ledEl={};
+for(var k=1;k<=8;k++){(function(k){
+var p=document.createElementNS(NS,'path');p.setAttribute('d',wedge(k));p.setAttribute('class','pad');p.setAttribute('tabindex','0');p.setAttribute('aria-label','Pad '+k);svg.appendChild(p);padEl[k]=p;
+p.addEventListener('pointerdown',function(e){e.preventDefault();press(k)});
+p.addEventListener('keydown',function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();press(k)}});
+var a=-90+45*k,lp=P(R1-10,a),l=document.createElementNS(NS,'circle');l.setAttribute('cx',lp[0]);l.setAttribute('cy',lp[1]);l.setAttribute('r',4);l.setAttribute('class','led');svg.appendChild(l);ledEl[k]=l;
+var tp=P(128,a),t=document.createElementNS(NS,'text');t.setAttribute('x',tp[0]);t.setAttribute('y',tp[1]);t.setAttribute('class','num');t.textContent=k;svg.appendChild(t);
+})(k)}
+var hub=document.createElementNS(NS,'circle');hub.setAttribute('cx',200);hub.setAttribute('cy',200);hub.setAttribute('r',50);hub.setAttribute('class','hub');svg.appendChild(hub);
+var ico=document.createElementNS(NS,'path');ico.setAttribute('d','M188 182L222 200L188 218Z');ico.setAttribute('class','ico');svg.appendChild(ico);
+hub.addEventListener('pointerdown',function(e){e.preventDefault();listen()});
+$('#dev').appendChild(svg);
+function light(k,ms){padEl[k].classList.add('on');ledEl[k].classList.add('on');setTimeout(function(){padEl[k].classList.remove('on');ledEl[k].classList.remove('on')},ms||160)}
+
+// Compás
+var cells=[];
+function drawSteps(){var box=$('#steps');box.innerHTML='';cells=[];var hide=$('#hide').checked;
+for(var i=0;i<8;i++){var c=document.createElement('div'),h=hits.filter(function(x){return x.step===i})[0];
+c.className='st'+(h?' hit':'')+(i%2===0?' beat':'');c.textContent=h?(hide?'●':h.pad):'·';box.appendChild(c);cells.push(c)}}
+drawSteps();$('#hide').addEventListener('change',drawSteps);
+function setMsg(t){$('#msg').textContent=t}
+
+// Reproducir / probar
+var busy=false,rec=false,taps=[],barStart=0,timers=[];
+function later(f,ms){timers.push(setTimeout(f,ms))}
+function lock(v){busy=v;$('#bL').disabled=v;$('#bT').disabled=v}
+function countIn(){for(var i=0;i<4;i++)(function(i){later(function(){click(i===0);setMsg(String(i+1))},i*beat)})(i)}
+function metro(){for(var i=0;i<8;i+=2)(function(i){later(function(){click(i===0)},4*beat+i*dur)})(i)}
+function cursor(){for(var i=0;i<8;i++)(function(i){later(function(){cells.forEach(function(c){c.classList.remove('now')});cells[i].classList.add('now')},4*beat+i*dur)})(i)}
+function listen(){if(busy)return;lock(true);drawSteps();setMsg('Escucha…');
+countIn();metro();cursor();
+hits.forEach(function(h){later(function(){tone(h.pad);light(h.pad)},4*beat+h.step*dur)});
+later(function(){cells.forEach(function(c){c.classList.remove('now')});setMsg('Ahora tú. Pulsa Probar.');lock(false)},4*beat+8*dur)}
+function tryIt(){if(busy)return;lock(true);drawSteps();taps=[];rec=false;setMsg('Prepárate…');
+countIn();metro();cursor();
+barStart=performance.now()+4*beat;
+later(function(){rec=true;setMsg('¡Ya!')},4*beat-dur*.5);
+later(function(){rec=false;evaluate()},4*beat+8*dur+dur*.5)}
+function press(k){tone(k);light(k);if(rec){taps.push({t:performance.now()-barStart,pad:k})}}
+
+function evaluate(){
+cells.forEach(function(c){c.classList.remove('now')});
+var tol=.45*dur,used={},bad=[],i;
+hits.forEach(function(h){var e=h.step*dur,best=-1,bd=1e9;
+taps.forEach(function(t,j){if(used[j])return;var dd=Math.abs(t.t-e);if(dd<bd){bd=dd;best=j}});
+var c=cells[h.step];
+if(best<0||bd>tol){bad.push('Te faltó el golpe del paso '+(h.step+1));c.classList.add('bad')}
+else{used[best]=1;if(taps[best].pad!==h.pad){bad.push('El paso '+(h.step+1)+' era el pad '+h.pad);c.classList.add('bad')}
+else if(bd>tol*.75){bad.push('El paso '+(h.step+1)+' fue algo fuera de tiempo');c.classList.add('bad')}
+else c.classList.add('ok')}});
+var extra=taps.length-Object.keys(used).length;
+if(extra>0)bad.push('Sobraron '+extra+(extra===1?' golpe':' golpes'));
+store.tries[key]=(store.tries[key]||0)+1;
+if(!bad.length){
+store.done[key]=true;save();showStreak();
+setMsg(store.tries[key]===1?'¡Perfecto a la primera! Reto de hoy superado.':'¡Lo tienes! Reto superado en '+store.tries[key]+' intentos.')}
+else{save();setMsg(bad[0]+'. Otra vez.')}
+lock(false)}
+
+$('#bL').addEventListener('click',listen);
+$('#bT').addEventListener('click',tryIt);
+setMsg(store.done[key]?'Hoy ya lo superaste. Puedes seguir practicando.':'Escucha el ritmo y repítelo. Hasta que salga bien.');
+})();
+</script>
+<script>
+document.addEventListener('contextmenu',function(e){e.preventDefault()});
+if('serviceWorker' in navigator){
+  var had=!!navigator.serviceWorker.controller,done=false;
+  navigator.serviceWorker.addEventListener('controllerchange',function(){if(had&&!done){done=true;location.reload()}had=true});
+  navigator.serviceWorker.register('./sw.js',{scope:'./'}).then(function(reg){
+    var up=function(){reg.update().catch(function(){})};
+    document.addEventListener('visibilitychange',function(){if(!document.hidden)up()});
+    setInterval(up,3600000);up();
+  }).catch(function(){});
+}
+</script>
+</body>
+</html>
