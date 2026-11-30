@@ -31,7 +31,9 @@ body{background:var(--bg);color:var(--fg);font:15px/1.45 Inter,system-ui,sans-se
 .mode{font:500 13px Inter,sans-serif;color:var(--fg);background:var(--soft);border:1px solid var(--line);border-radius:999px;padding:8px 14px;cursor:pointer}
 #stage{flex:1;width:100%;display:grid;place-items:center;min-height:0}
 #orba{width:min(100%,560px);aspect-ratio:1;max-height:100%;touch-action:none}
-#orba svg{width:100%;height:100%;display:block;touch-action:none;overflow:visible}
+#orba{position:relative}
+#orba .orbaimg{position:absolute;left:-7.6923%;top:-7.6923%;width:115.3846%;height:115.3846%;pointer-events:none;-webkit-user-drag:none}
+#orba svg{position:relative;width:100%;height:100%;display:block;touch-action:none;overflow:visible;will-change:transform}
 #below{width:100%;max-width:560px;padding:0 8px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:10px;height:176px;flex:none;overflow:hidden}
 #strip{display:flex;flex-direction:column;gap:6px;width:100%}
 .sr{display:grid;gap:3px}

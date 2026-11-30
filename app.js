@@ -2,7 +2,7 @@
    Codec SysEx del Orba basado en holofermes/orba-protocol (MIT). No afiliado a Artiphon. */
 (()=>{
 'use strict';
-const APP_VER='4.6';
+const APP_VER='4.7';
 const $=s=>document.querySelector(s);
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const mod=(a,n)=>((a%n)+n)%n;
@@ -143,48 +143,52 @@ const ICONS={
 const ICOL={5:'#3ee07f',6:'#ff4b3e'};
 const padEl={},ledEl={};let ringEl,aBtn,rimEl,svg;
 function buildOrba(){
-  svg=el('svg',{viewBox:'-520 -520 1040 1040','aria-label':'Orba'});
-  svg.innerHTML=`<defs>
+  // Capa fija (se dibuja una sola vez como imagen): sombra, aro, cuerpo, nervios y centro. Así encender un LED no obliga a recalcular la sombra.
+  const st=el('svg',{xmlns:NS,viewBox:'-600 -600 1200 1200',width:1200,height:1200});
+  st.innerHTML=`<defs>
    <radialGradient id="gBody" cx="38%" cy="30%" r="80%"><stop offset="0" stop-color="#2a2a2f"/><stop offset=".55" stop-color="#161619"/><stop offset="1" stop-color="#0b0b0d"/></radialGradient>
    <linearGradient id="gRim" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a3a40"/><stop offset=".5" stop-color="#151518"/><stop offset="1" stop-color="#060607"/></linearGradient>
    <radialGradient id="gHub" cx="45%" cy="35%" r="75%"><stop offset="0" stop-color="#1d1d21"/><stop offset="1" stop-color="#0a0a0c"/></radialGradient>
-   <radialGradient id="gLit" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#fff" stop-opacity=".14"/><stop offset="1" stop-color="#fff" stop-opacity=".03"/></radialGradient>
-   <filter id="fSh" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="18" stdDeviation="22" flood-color="#000" flood-opacity=".55"/></filter>
-   <filter id="fGlow" x="-200%" y="-200%" width="500%" height="500%"><feGaussianBlur stdDeviation="7"/><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+   <filter id="fSh" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="18" stdDeviation="22" flood-color="#000" flood-opacity=".55"/></filter>
   </defs>`;
-  rimEl=el('circle',{r:500,fill:'url(#gRim)',filter:'url(#fSh)'},svg);
-  el('circle',{r:R_BODY,fill:'url(#gBody)'},svg);
-  for(let k=1;k<=8;k++){
-    const a0=(k-1)*45,a1=k*45,g=el('g',{class:'padg'},svg);
-    padEl[k]=el('path',{d:sector(R_HUB,R_PAD,a0,a1),fill:'url(#gLit)',opacity:0,style:'transition:opacity .09s'},g);
-  }
-  // nervios en T
+  el('circle',{r:500,fill:'url(#gRim)',filter:'url(#fSh)'},st);
+  el('circle',{r:R_BODY,fill:'url(#gBody)'},st);
   for(let k=0;k<8;k++){const a=k*45,p0=P2(R_HUB+8,a),p1=P2(R_PAD-6,a),c1=P2(R_PAD-6,a-7.4),c2=P2(R_PAD-6,a+7.4);
     const d=`M${p0}L${p1}M${c1}A${R_PAD-6} ${R_PAD-6} 0 0 1 ${c2}`;
-    el('path',{d,stroke:'#050506','stroke-width':16,'stroke-linecap':'round',fill:'none'},svg);
-    el('path',{d,stroke:'#2e2e34','stroke-width':3,'stroke-linecap':'round',fill:'none',transform:'translate(-2,-3)'},svg);
-    const h=P2(R_HUB+14,a);el('circle',{cx:h[0],cy:h[1],r:6,fill:'#040405'},svg)}
-  // números e iconos
+    el('path',{d,stroke:'#050506','stroke-width':16,'stroke-linecap':'round',fill:'none'},st);
+    el('path',{d,stroke:'#2e2e34','stroke-width':3,'stroke-linecap':'round',fill:'none',transform:'translate(-2,-3)'},st);
+    const h=P2(R_HUB+14,a);el('circle',{cx:h[0],cy:h[1],r:6,fill:'#040405'},st)}
+  el('circle',{r:R_HUB,fill:'url(#gHub)',stroke:'#000','stroke-width':6},st);
+  el('circle',{r:112,fill:'#0c0c0e',stroke:'#1f1f23','stroke-width':4},st);
+  const img=new Image();img.alt='';img.className='orbaimg';img.draggable=false;
+  img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(new XMLSerializer().serializeToString(st));
+  // Capa viva (sin filtros): brillos de pads, números, LEDs y botón A
+  svg=el('svg',{viewBox:'-520 -520 1040 1040','aria-label':'Orba'});
+  svg.innerHTML=`<defs>
+   <radialGradient id="gLit" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#fff" stop-opacity=".14"/><stop offset="1" stop-color="#fff" stop-opacity=".03"/></radialGradient>
+   ${Object.entries({g:'#3ee07f',r:'#ff4b3e',o:'#ff9d2e',w:'#f4f4f6'}).map(([k,c])=>`<radialGradient id="gL${k}"><stop offset="0" stop-color="${c}" stop-opacity=".75"/><stop offset=".35" stop-color="${c}" stop-opacity=".3"/><stop offset="1" stop-color="${c}" stop-opacity="0"/></radialGradient>`).join('')}
+  </defs>`;
+  rimEl=el('circle',{r:494,fill:'none',stroke:'#fff','stroke-width':12,opacity:0},svg);
+  for(let k=1;k<=8;k++)padEl[k]=el('path',{d:sector(R_HUB,R_PAD,(k-1)*45,k*45),fill:'url(#gLit)',opacity:0},svg);
   for(let k=1;k<=8;k++){
     const a=k*45-7,pn=P2(392,a),pi=P2(316,a-2),rot=a;
     const t=el('text',{x:0,y:0,transform:`translate(${pn}) rotate(${rot})`,'text-anchor':'middle','dominant-baseline':'central',
       fill:'#f2f2f4','font-size':58,'font-weight':600,'font-family':'Inter,system-ui,sans-serif','pointer-events':'none'},svg);t.textContent=k;
     const ic=el('g',{transform:`translate(${pi}) rotate(${rot-90})`,fill:'none',stroke:ICOL[k]||'#e8e8ec','stroke-width':4,'stroke-linejoin':'round','stroke-linecap':'round','pointer-events':'none'},svg);
     ic.innerHTML=ICONS[k].replace(/class="fill"/g,`fill="${ICOL[k]||'#e8e8ec'}"`);
-    const pl=P2(440,(k-1)*45+22.5);ledEl[k]=el('circle',{cx:pl[0],cy:pl[1],r:8,fill:'#0d3a20'},svg);
+    const pl=P2(440,(k-1)*45+22.5);
+    ledGlow[k]=el('circle',{cx:pl[0],cy:pl[1],r:30,fill:'url(#gLg)',opacity:0,'pointer-events':'none'},svg);
+    ledEl[k]=el('circle',{cx:pl[0],cy:pl[1],r:8,fill:'#0d3a20'},svg);
   }
-  // centro
-  el('circle',{r:R_HUB,fill:'url(#gHub)',stroke:'#000','stroke-width':6},svg);
-  aBtn=el('g',{style:'transition:transform .08s',class:'abtn'},svg);
-  el('circle',{r:112,fill:'#0c0c0e',stroke:'#1f1f23','stroke-width':4},aBtn);
+  aBtn=el('g',{class:'abtn'},svg);
   ringEl=el('circle',{r:100,fill:'none',stroke:'#ececf0','stroke-width':6,opacity:.9},aBtn);
   el('path',{d:'M-34 44L0 -48L34 44M-20 8H20',stroke:'#ececf0','stroke-width':10,'stroke-linecap':'round','stroke-linejoin':'round',fill:'none'},aBtn);
-  $('#orba').appendChild(svg);
+  const box=$('#orba');box.appendChild(img);box.appendChild(svg);
 }
 /* LEDs: estado base + destellos */
-const ledBase={},ledTimers={};
+const ledBase={},ledTimers={},ledGlow={};
 const LC={g:'#3ee07f',r:'#ff4b3e',o:'#ff9d2e',w:'#f4f4f6',off:'#0d3a20'};
-function paintLed(k,col){const e=ledEl[k];if(!e)return;e.setAttribute('fill',col?LC[col]:LC.off);if(col)e.setAttribute('filter','url(#fGlow)');else e.removeAttribute('filter')}
+function paintLed(k,col){const e=ledEl[k];if(!e)return;e.setAttribute('fill',col?LC[col]:LC.off);const g=ledGlow[k];if(col){g.setAttribute('fill','url(#gL'+col+')');g.setAttribute('opacity',1)}else g.setAttribute('opacity',0)}
 function setLed(k,col){ledBase[k]=col;if(!ledTimers[k])paintLed(k,col)}
 function flashLed(k,col,ms){clearTimeout(ledTimers[k]);paintLed(k,col);ledTimers[k]=setTimeout(()=>{ledTimers[k]=0;paintLed(k,ledBase[k])},ms||140)}
 function padGlow(k,on){if(padEl[k])padEl[k].setAttribute('opacity',on?1:0)}
@@ -230,14 +234,14 @@ function pressFrom(e,p){if(!S.set.touchVel)return 0;const sz=csize(e);
 function radiate(r){return clamp((r-R_HUB)/(R_PAD-R_HUB),0,1)}
 
 let mode=S.set.mode;
-function aDown(){aBtn.setAttribute('transform','scale(.965)');if(mode==='learn'){L_toggle();return}play_aDown()}
+function aDown(){aBtn.setAttribute('transform','scale(.96)');if(mode==='learn'){L_toggle();return}play_aDown()}
 function aUp(){aBtn.removeAttribute('transform');if(mode==='play')play_aUp()}
 function padDown(k,p,t,vel){heldPads[k]=(heldPads[k]||0)+1;padGlow(k,1);
   if(mode==='learn'){learnPress(k,t,'touch',vel);return}
   play_padDown(k,p,vel)}
 function padMove(p,d){if(mode==='play')play_padMove(p,d)}
 function padUp(k,p){heldPads[k]=Math.max(0,(heldPads[k]||1)-1);if(!heldPads[k])padGlow(k,0);if(mode==='play')play_padUp(k,p)}
-function bump(){if(mode!=='play')return;rimEl.setAttribute('fill','#55555c');setTimeout(()=>rimEl.setAttribute('fill','url(#gRim)'),120);
+function bump(){if(mode!=='play')return;rimEl.setAttribute('opacity',.22);setTimeout(()=>rimEl.setAttribute('opacity',0),120);
   emit('bump');if(PL.part===0){drumHit(9,AE.ctx.currentTime,.9);recordEvent({part:0,pad:9,notes:null,vel:.9})}}
 
 /* ============ Modo TOCAR (comportamiento de fábrica) ============ */
