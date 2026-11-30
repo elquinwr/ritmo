@@ -2,8 +2,8 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0c0c0e">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#ffffff">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <title>Ritmo diario</title>
@@ -13,15 +13,20 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap">
 <style>
-:root{--bg:#0c0c0e;--fg:#f1f1f3;--mut:#7d7f88;--line:#232328;--soft:#16161a;--acc:#3ee07f;--red:#ff4b3e;--org:#ff9d2e;
+:root{--bg:#ffffff;--fg:#111114;--mut:#6f717a;--line:#e3e4e8;--soft:#f4f5f7;--cell:#ececef;--acc:#16a34a;--red:#e5483b;--org:#e8890c;
   --safeT:env(safe-area-inset-top,0px);--safeB:env(safe-area-inset-bottom,0px)}
-@media (prefers-color-scheme:light){:root{--bg:#ececef;--fg:#121215;--mut:#6c6e77;--line:#d6d6db;--soft:#f7f7f9;--acc:#17a456}}
+:root[data-bg=niebla]{--bg:#eef0f3;--soft:#e4e7ec;--line:#d5d9e0;--cell:#dde1e7}
+:root[data-bg=arena]{--bg:#f4efe7;--soft:#ebe4d9;--line:#ddd3c4;--cell:#e5dccf}
+:root[data-bg=grafito]{--bg:#1d1e22;--fg:#f1f1f3;--mut:#8e909a;--line:#33353c;--soft:#26282d;--cell:#2c2e34;--acc:#3ee07f;--red:#ff5a4d;--org:#ffa23a}
+:root[data-bg=negro]{--bg:#0b0b0d;--fg:#f1f1f3;--mut:#80828b;--line:#24252a;--soft:#151619;--cell:#1b1c20;--acc:#3ee07f;--red:#ff5a4d;--org:#ffa23a}
 *{box-sizing:border-box;margin:0;min-width:0}
 [hidden]{display:none!important}
-html,body{height:100%}
+html,body{position:fixed;inset:0;overflow:hidden;overscroll-behavior:none}
+html,body,#app{touch-action:none}
+#sheet{touch-action:pan-y}
 body{background:var(--bg);color:var(--fg);font:15px/1.45 Inter,system-ui,sans-serif;overflow:hidden;
   -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
-#app{height:100dvh;display:flex;flex-direction:column;align-items:center;padding:calc(var(--safeT) + 10px) 8px calc(var(--safeB) + 14px)}
+#app{height:100%;display:flex;flex-direction:column;align-items:center;padding:calc(var(--safeT) + 10px) 8px calc(var(--safeB) + 14px)}
 .top{width:100%;max-width:560px;padding:0 8px;display:flex;align-items:center;justify-content:space-between;gap:12px;height:40px}
 .hud{font-size:13px;color:var(--mut);text-align:center;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .hud b{color:var(--fg);font-weight:500}
@@ -30,26 +35,31 @@ body{background:var(--bg);color:var(--fg);font:15px/1.45 Inter,system-ui,sans-se
 .ib svg{width:22px;height:22px}
 .mode{font:500 13px Inter,sans-serif;color:var(--fg);background:var(--soft);border:1px solid var(--line);border-radius:999px;padding:8px 14px;cursor:pointer}
 #stage{flex:1;width:100%;display:grid;place-items:center;min-height:0}
-#orba{width:min(100%,560px);aspect-ratio:1;max-height:100%;touch-action:none}
+#orba{width:300px;height:300px;touch-action:none}
 #orba{position:relative}
 #orba .orbaimg{position:absolute;left:-7.6923%;top:-7.6923%;width:115.3846%;height:115.3846%;pointer-events:none;-webkit-user-drag:none}
 #orba svg{position:relative;width:100%;height:100%;display:block;touch-action:none;overflow:visible;will-change:transform}
-#below{width:100%;max-width:560px;padding:0 8px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:10px;height:176px;flex:none;overflow:hidden}
-#strip{display:flex;flex-direction:column;gap:6px;width:100%}
-.sr{display:grid;gap:3px}
-.sc{height:22px;border-radius:5px;background:var(--soft);display:grid;place-items:center;font-size:11px;font-weight:600;color:transparent;transition:background .1s,box-shadow .1s}
-.sc.b{box-shadow:inset 0 -2px 0 var(--line)}
-.sc.h{background:var(--line);color:var(--fg)}
-.sc.f{opacity:.25}
-.sc.n{box-shadow:inset 0 0 0 2px var(--fg)}
-.sc.ok{background:color-mix(in srgb,var(--acc) 30%,transparent);color:var(--acc)}
-.sc.nr{background:color-mix(in srgb,var(--org) 30%,transparent);color:var(--org)}
-.sc.bad{background:color-mix(in srgb,var(--red) 30%,transparent);color:var(--red)}
-.sc.x{box-shadow:inset 0 0 0 2px var(--red)}
-#rounds{display:flex;gap:6px;height:8px}
+#below{width:100%;max-width:520px;padding:0 8px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:8px;height:190px;flex:none;overflow:hidden}
+#strip{display:flex;flex-direction:column;gap:6px;width:100%;align-items:center}
+.sr{display:grid;grid-template-columns:repeat(8,var(--cs,36px));gap:6px;justify-content:center}
+.sc{width:var(--cs,36px);height:var(--cs,36px);border-radius:50%;background:var(--cell);display:grid;place-items:center;font-size:calc(var(--cs,36px)*.42);font-weight:600;color:var(--mut);transition:background .08s,box-shadow .08s,transform .08s}
+.sc.e{color:transparent}
+.sc.e::after{content:"";width:5px;height:5px;border-radius:50%;background:var(--line)}
+.sc.b.e{color:color-mix(in srgb,var(--mut) 55%,transparent);font-size:calc(var(--cs,36px)*.3);font-weight:500}
+.sc.b.e::after{display:none}
+.sc.h{background:#1b1b1f;color:#f4f4f6;box-shadow:inset 0 -2px 0 rgba(255,255,255,.08)}
+.sc.f{opacity:.22}
+.sc.n{box-shadow:0 0 0 3px var(--fg);transform:scale(1.06)}
+.sc.n.resp{box-shadow:0 0 0 3px var(--acc)}
+.sc.ok{background:var(--acc);color:#fff}
+.sc.nr{background:var(--org);color:#fff}
+.sc.bad{background:var(--red);color:#fff}
+.sc.x{box-shadow:0 0 0 3px var(--red)}
+#rounds{display:flex;gap:6px;height:6px}
 #rounds i{width:18px;height:4px;border-radius:2px;background:var(--line)}
 #rounds i.ok{background:var(--acc)}#rounds i.now{background:var(--fg)}
-#msg{font-size:15px;text-align:center;height:42px;max-width:40ch;display:flex;align-items:center;justify-content:center}
+#msg{font-size:17px;font-weight:500;text-align:center;height:44px;max-width:36ch;display:flex;align-items:center;justify-content:center;line-height:1.3}
+#msg.go{color:var(--acc)}#msg.wait{color:var(--org)}
 #sub{font-size:12px;color:var(--mut);text-align:center;min-height:17px}
 .link{background:none;border:0;color:var(--mut);font:500 13px Inter,sans-serif;padding:6px 10px;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
 /* hoja */
@@ -105,6 +115,9 @@ kbd{font:600 12px Inter,sans-serif;border:1px solid var(--line);border-radius:5p
 .hl{fill:none;stroke:#fff;stroke-width:10;opacity:.9;animation:hlp 1.1s ease-in-out infinite;pointer-events:none}
 @keyframes hlp{50%{opacity:.25}}
 #orba svg text{-webkit-user-select:none;user-select:none}
+.bgs{display:flex;gap:12px}
+.bgs button{width:44px;height:44px;border-radius:50%;border:1px solid var(--line);cursor:pointer}
+.bgs button.on{box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--fg)}
 @media (prefers-reduced-motion:reduce){#sheet,#scrim{transition:none}}
 </style>
 </head>
@@ -168,6 +181,7 @@ kbd{font:600 12px Inter,sans-serif;border:1px solid var(--line);border-radius:5p
       </div>
       <div class="sec">
         <h3>Ayudas</h3>
+        <label class="rowx">Compás de cuenta antes de tu turno<small>Tras la llamada suena 1‑2‑3‑4 y entras en el siguiente 1</small><input type="checkbox" class="sw" id="oGap"></label>
         <label class="rowx">Modo memoria<small>Oculta la rejilla, como el Simon</small><input type="checkbox" class="sw" id="oMem"></label>
         <label class="rowx">Lento (−20 %)<small>Cuenta para la racha, no para subir de nivel</small><input type="checkbox" class="sw" id="oSlow"></label>
         <label class="rowx">Cualquier pad<small>Solo se evalúa el ritmo</small><input type="checkbox" class="sw" id="oAny"></label>
@@ -194,13 +208,17 @@ kbd{font:600 12px Inter,sans-serif;border:1px solid var(--line);border-radius:5p
       <label class="rowx">Sonar también en la app<small>Al tocar desde el Orba</small><input type="checkbox" class="sw" id="oMidiSnd"></label>
     </div>
     <div class="sec">
+      <h3>Fondo</h3>
+      <div class="bgs" id="bgs"><button data-v="blanco" style="background:#fff" aria-label="Blanco"></button><button data-v="niebla" style="background:#eef0f3" aria-label="Niebla"></button><button data-v="arena" style="background:#f4efe7" aria-label="Arena"></button><button data-v="grafito" style="background:#1d1e22" aria-label="Grafito"></button><button data-v="negro" style="background:#0b0b0d" aria-label="Negro"></button></div>
+    </div>
+    <div class="sec">
       <h3>Audio (si petardea)</h3>
       <div class="seg" id="segLat"><button data-v="0">Interactiva</button><button data-v="1">Equilibrada</button><button data-v="2">Segura</button></div>
       <p class="note">Es el tamaño del colchón de audio. <b>Interactiva</b> responde más rápido al tocar, pero puede cortarse si el móvil está ocupado. <b>Equilibrada</b> añade unos 25 ms y aguanta mucho mejor. <b>Segura</b> no se corta casi nunca, pero el sonido sale bastante más tarde. Al cambiarla, la app se recarga.</p>
       <p class="note" id="latInfo"></p>
     </div>
     <div class="sec">
-      <h3>Latencia</h3>
+      <h3>Calibración del modo Aprender</h3>
       <div class="rowx"><span id="calInfo"></span><button class="btn" id="bCal">Calibrar</button></div>
     </div>
     <div class="sec"><button class="btn" id="bReset">Borrar progreso</button></div>
@@ -223,7 +241,7 @@ kbd{font:600 12px Inter,sans-serif;border:1px solid var(--line);border-radius:5p
 
     <h4>2 · Modo Aprender ritmos</h4>
     <ul>
-      <li>Pulsa <b>A</b> para empezar. Suena un compás de cuenta, la app toca un trozo del ritmo (la llamada) y tú lo repites en el compás siguiente (la respuesta).</li>
+      <li>Pulsa <b>A</b> para empezar. En el centro del Orba verás contar los tiempos: <b>blanco</b> mientras cuenta y escuchas la llamada, <b>naranja</b> en el compás de cuenta («prepárate») y <b>verde</b> cuando te toca. Entras siempre en el <b>1 verde</b>.</li>
       <li>Cada ronda acertada añade otro trozo, como en el Simon. Si fallas, la app te dice dónde y repites esa ronda.</li>
       <li>La rejilla de abajo muestra qué pad toca en cada paso: <i>1 y 2 y…</i> para corcheas, <i>1 · y ·</i> para semicorcheas.</li>
       <li>Verde: a tiempo. Naranja: aceptable pero justo. Rojo: falta, sobra o pad equivocado.</li>
