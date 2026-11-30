@@ -192,6 +192,12 @@ kbd{font:600 12px Inter,sans-serif;border:1px solid var(--line);border-radius:5p
       <label class="rowx">Sonar también en la app<small>Al tocar desde el Orba</small><input type="checkbox" class="sw" id="oMidiSnd"></label>
     </div>
     <div class="sec">
+      <h3>Audio (si petardea)</h3>
+      <div class="seg" id="segLat"><button data-v="0">Interactiva</button><button data-v="1">Equilibrada</button><button data-v="2">Segura</button></div>
+      <p class="note">Es el tamaño del colchón de audio. <b>Interactiva</b> responde más rápido al tocar, pero puede cortarse si el móvil está ocupado. <b>Equilibrada</b> añade unos 25 ms y aguanta mucho mejor. <b>Segura</b> no se corta casi nunca, pero el sonido sale bastante más tarde. Al cambiarla, la app se recarga.</p>
+      <p class="note" id="latInfo"></p>
+    </div>
+    <div class="sec">
       <h3>Latencia</h3>
       <div class="rowx"><span id="calInfo"></span><button class="btn" id="bCal">Calibrar</button></div>
     </div>
@@ -287,7 +293,14 @@ kbd{font:600 12px Inter,sans-serif;border:1px solid var(--line);border-radius:5p
       <li>Todo se guarda únicamente en tu dispositivo. La web publicada no contiene ningún sonido de Artiphon.</li>
     </ul>
 
-    <h4>9 · Instalar</h4>
+    <h4>9 · Si el sonido petardea</h4>
+    <ul>
+      <li>En ≡ → Audio, cambia de <b>Interactiva</b> a <b>Equilibrada</b>. El sonido saldrá unos 25 ms más tarde, pero no se cortará cuando el móvil esté ocupado.</li>
+      <li>Si aun así se corta (por ejemplo, al volver de otra app), prueba <b>Segura</b>.</li>
+      <li>Después de cambiar el modo, vuelve a pasar <b>Calibrar</b> para que el modo Aprender descuente el retraso nuevo.</li>
+    </ul>
+
+    <h4>10 · Instalar</h4>
     <p>En Chrome, menú ⋮ → «Instalar aplicación». Funciona sin conexión y guarda tu progreso en el dispositivo.</p>
     <p class="note">Esta app no está afiliada a Artiphon. «Orba» es una marca de sus respectivos dueños.</p>
   </div>

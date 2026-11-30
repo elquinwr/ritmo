@@ -13,7 +13,7 @@ function rng(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t
 /* ============ Estado persistente ============ */
 const SK='ritmo-diario:v2';
 const DEF={snd:'drum',lat:0,mem:false,slow:false,any:false,midiSnd:false,map:null,mode:'learn',run:'daily',
-  bpm:100,key:0,minor:false,scaleB:'dia',scaleL:'pen',quant:true,met:true,tilt:false,orbaPlays:true,touchVel:true,pre:{0:null,1:null,2:null,3:null}};
+  bpm:100,key:0,minor:false,scaleB:'dia',scaleL:'pen',quant:true,met:true,tilt:false,orbaPlays:true,touchVel:true,lh:0,pre:{0:null,1:null,2:null,3:null}};
 let S={level:1,unlocked:1,prog:{},solved:{},done:{},daily:{},prac:{},set:{...DEF}};
 try{const s=localStorage.getItem(SK);if(s){const o=JSON.parse(s);S=Object.assign(S,o);S.set=Object.assign({...DEF},o.set||{})}
  else{const v1=localStorage.getItem('ritmo-diario:v1');if(v1){const o=JSON.parse(v1);if(o&&o.done)S.done=o.done}}}catch(e){}
@@ -27,12 +27,16 @@ const CHOKE={2:1,4:1,8:1};
 const DGAIN={kick:1,snare:1,hhc:1.5,hho:1.35,tomL:1.5,tomH:1.35,shaker:1.2,crash:1.1,clap:1.1};
 function ac(){
   if(!AE.ctx){
-    const C=window.AudioContext||window.webkitAudioContext,c=AE.ctx=new C({latencyHint:'interactive'});
-    const comp=c.createDynamicsCompressor();comp.threshold.value=-18;comp.ratio.value=3;comp.knee.value=10;comp.attack.value=.004;comp.release.value=.18;
-    const master=c.createGain();master.gain.value=.95;master.connect(comp).connect(c.destination);
-    const rev=c.createConvolver();rev.buffer=impulse(c,2.4,3);const ret=c.createGain();ret.gain.value=.32;rev.connect(ret).connect(master);
+    const C=window.AudioContext||window.webkitAudioContext,LH=['interactive',.03,'playback'][S.set.lh|0]||'interactive';
+    let c;try{c=AE.ctx=new C({latencyHint:LH})}catch(e){c=AE.ctx=new C()}
+    // Cadena de salida con margen: mezcla → compresor suave → limitador rápido → recorte suave (nunca pasa de 1, sin chasquidos de saturación)
+    const comp=c.createDynamicsCompressor();comp.threshold.value=-16;comp.ratio.value=2.5;comp.knee.value=12;comp.attack.value=.006;comp.release.value=.2;
+    const lim=c.createDynamicsCompressor();lim.threshold.value=-4;lim.knee.value=0;lim.ratio.value=20;lim.attack.value=.001;lim.release.value=.08;
+    const sc=c.createWaveShaper(),N=2048,cv=new Float32Array(N);for(let i=0;i<N;i++){const x=i/(N-1)*2-1,a=Math.abs(x);cv[i]=a<.8?x:Math.sign(x)*(.8+.2*Math.tanh((a-.8)/.2))}sc.curve=cv;sc.oversample='2x';
+    const master=c.createGain();master.gain.value=.62;master.connect(comp).connect(lim).connect(sc).connect(c.destination);AE.out=sc;
+    const rev=c.createConvolver();rev.buffer=impulse(c,1.6,3.2);const ret=c.createGain();ret.gain.value=.32;rev.connect(ret).connect(master);
     const mk=(name,g,send)=>{const b=c.createGain();b.gain.value=g;b.connect(master);const s=c.createGain();s.gain.value=send;b.connect(s).connect(rev);AE.bus[name]=b};
-    mk('drum',.9,.10);mk('bass',.8,.04);mk('chord',.7,.32);mk('lead',.7,.26);mk('click',.55,0);
+    mk('drum',.85,.08);mk('bass',.75,.03);mk('chord',.6,.28);mk('lead',.65,.22);mk('click',.6,0);
     AE.noise=noiseBuf(c,1);
     renderDrums(c.sampleRate).then(d=>AE.drums=d).catch(()=>{});
   }
@@ -85,7 +89,7 @@ function choke(v,t){if(!v)return;try{v.g.gain.setTargetAtTime(0,t,.025);v.s.stop
 /* --- Sintes melódicos (sustractivo para el bajo, PM/FM para acordes y lead) --- */
 const mtof=m=>440*Math.pow(2,(m-69)/12);
 let BRIGHT_TILT=0;
-function holdAt(p,t){if(p.cancelAndHoldAtTime)p.cancelAndHoldAtTime(t);else{p.cancelScheduledValues(t)}}
+function holdAt(p,t){if(p.cancelAndHoldAtTime)p.cancelAndHoldAtTime(t);else{const v=p.value;p.cancelScheduledValues(t);p.setValueAtTime(v,t)}}
 function voiceBase(c,t,peak,a,d,s){const amp=c.createGain();amp.gain.setValueAtTime(0,t);amp.gain.linearRampToValueAtTime(peak,t+a);amp.gain.setTargetAtTime(peak*s,t+a,d/3);return amp}
 function bassNote(m,t,vel){
   const c=AE.ctx,f=mtof(m),o1=c.createOscillator(),o2=c.createOscillator(),g2=c.createGain(),fl=c.createBiquadFilter();
@@ -108,7 +112,7 @@ function fmNote(bus,m,t,vel,P){
   return mkVoice([car,md],amp,fl,fc,P.r,[car,md].concat(extra))}
 function mkVoice(oscs,amp,fl,fc,r,stopList){
   return{fc,released:false,
-    release(t){if(this.released)return;this.released=true;holdAt(amp.gain,t);amp.gain.setTargetAtTime(0,t,r/3);stopList.forEach(o=>{try{o.stop(t+r*2+.05)}catch(e){}})},
+    release(t){if(this.released)return;this.released=true;holdAt(amp.gain,t);amp.gain.setTargetAtTime(0,t,r/3);stopList.forEach(o=>{try{o.stop(t+r*3+.06)}catch(e){}})},
     bend(cents){const t=AE.ctx.currentTime;oscs.forEach(o=>o.detune.setTargetAtTime(cents,t,.02))},
     bright(x){fl.frequency.setTargetAtTime(fc*(1+x*3),AE.ctx.currentTime,.03)}}}
 const EP={ratio:1,index:1.6,idxEnd:.12,idxT:1.4,a:.003,d:2.6,s:.18,r:.5,peak:.13,cut:5200,tine:7};
@@ -544,7 +548,9 @@ function openSheet(){sheetOpen=true;renderLevels();syncSet();$('#sheet').classLi
 function closeSheet(){sheetOpen=false;$('#sheet').classList.remove('on');$('#scrim').classList.remove('on')}
 function syncSet(){const s=S.set;$('#oMem').checked=s.mem;$('#oSlow').checked=s.slow;$('#oAny').checked=s.any;$('#oMidiSnd').checked=s.midiSnd;$('#oOrbaPlays').checked=s.orbaPlays;
   $('#oBpm').value=s.bpm;$('#oKey').value=s.key;$('#oMinor').value=s.minor?1:0;$('#oScaleB').value=s.scaleB;$('#oScaleL').value=s.scaleL;
-  $('#oTouch').checked=s.touchVel;$('#oQuant').checked=s.quant;$('#oMet').checked=s.met;$('#oTilt').checked=s.tilt;$('#calInfo').textContent='Latencia: '+s.lat+' ms'}
+  $('#oTouch').checked=s.touchVel;$('#oQuant').checked=s.quant;$('#oMet').checked=s.met;$('#oTilt').checked=s.tilt;$('#calInfo').textContent='Latencia: '+s.lat+' ms';
+  document.querySelectorAll('#segLat button').forEach(b=>b.classList.toggle('on',+b.dataset.v===(s.lh|0)));
+  const c=AE.ctx;$('#latInfo').textContent=c?'Retraso de salida medido: '+Math.round(((c.baseLatency||0)+(c.outputLatency||0))*1000)+' ms':'Retraso de salida: se mide al tocar el primer sonido'}
 function bindUI(){
   $('#menuBtn').onclick=openSheet;$('#scrim').onclick=closeSheet;
   $('#modeBtn').onclick=()=>setMode(mode==='learn'?'play':'learn');
@@ -563,6 +569,7 @@ function bindUI(){
   $('#bMidi').onclick=connectMidi;
   $('#bLearn').onclick=()=>{learnMap=[];$('#midiInfo').textContent='Toca el pad 1 del Orba'};
   $('#bCal').onclick=calibrate;
+  document.querySelectorAll('#segLat button').forEach(b=>b.onclick=()=>{const v=+b.dataset.v;if(v===(S.set.lh|0))return;S.set.lh=v;save();location.reload()});
   $('#bReset').onclick=()=>{if($('#bReset').dataset.c){localStorage.removeItem(SK);location.reload()}else{$('#bReset').dataset.c=1;$('#bReset').textContent='Pulsa otra vez para confirmar'}};
 }
 
@@ -608,7 +615,7 @@ function parsePreset(txt){
   return{id:part+'|'+name,part,name,desc,zones,env,base:tun[0]||(part===1?48:part===2?48:60),files:[...new Set(zones.map(z=>z.f))]}}
 function drumHit(k,t,vel){const pr=curPre(0);
   if(pr){const z=k===9?pr.bump:pr.pads[k];const b=z&&AE.sbuf[z.f];if(b){const c=AE.ctx,s=c.createBufferSource(),gn=c.createGain();s.buffer=b;
-    gn.gain.value=Math.sqrt(z.g)*1.5*(.45+.55*(vel==null?.85:vel));s.connect(gn).connect(AE.bus.drum);s.start(Math.max(t,c.currentTime));return{s,g:gn}}}
+    gn.gain.value=Math.sqrt(z.g)*1.05*(.45+.55*(vel==null?.85:vel));s.connect(gn).connect(AE.bus.drum);s.start(Math.max(t,c.currentTime));return{s,g:gn}}}
   return playDrum(k===9?'clap':DRUM[k-1],t,vel)}
 function sampleNote(bus,P,m,t,vel){
   const z=P.zones.find(q=>m<=q.thr)||P.zones[P.zones.length-1],b=z&&AE.sbuf[z.f];if(!b)return null;
@@ -715,5 +722,5 @@ buildCur();applyMode();
 const unlock=()=>{ac();window.removeEventListener('pointerdown',unlock,true);window.removeEventListener('keydown',unlock,true)};
 window.addEventListener('pointerdown',unlock,true);window.addEventListener('keydown',unlock,true);
 if(!S.tut||!S.tut[mode])setTimeout(()=>{if(!tut)tutStart(mode)},700);
-window.__rd={S,PL,TR,PRE,parsePreset,importItems,zipItems,get tut(){return tut},get cur(){return cur},LEVELS,generate,makeRounds,seedOf,beatAt:t=>beatAt(t),get AE(){return AE},closeLoop,toggleRec};
+window.__rd={partOn,partOff,S,PL,TR,PRE,parsePreset,importItems,zipItems,get tut(){return tut},get cur(){return cur},LEVELS,generate,makeRounds,seedOf,beatAt:t=>beatAt(t),get AE(){return AE},closeLoop,toggleRec};
 })();
