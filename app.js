@@ -2,6 +2,7 @@
    Codec SysEx del Orba basado en holofermes/orba-protocol (MIT). No afiliado a Artiphon. */
 (()=>{
 'use strict';
+const APP_VER='4.6';
 const $=s=>document.querySelector(s);
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const mod=(a,n)=>((a%n)+n)%n;
@@ -716,6 +717,7 @@ function bindTut(){$('#tutNext').onclick=()=>tutGo(1);$('#tutBack').onclick=()=>
   $('#bTutPlay').onclick=()=>tutStart('play');$('#bTutLearn').onclick=()=>tutStart('learn')}
 
 /* ============ Inicio ============ */
+document.querySelectorAll('.appver').forEach(e=>e.textContent='Ritmo diario v'+APP_VER);
 buildOrba();bindInput();bindUI();bindSounds();bindTut();syncSet();initSounds();
 buildCur();applyMode();
 // desbloquear audio en el primer gesto y pre-renderizar la batería
